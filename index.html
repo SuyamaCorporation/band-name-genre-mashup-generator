@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>バンド名・ジャンルマッシュアップジェネレーター</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background: linear-gradient(180deg, #0a0010 0%, #10001a 50%, #0a0010 100%);
+      min-height: 100vh;
+    }
+    .stage-lights {
+      position: fixed; top: 0; left: 0; right: 0; height: 200px;
+      background: conic-gradient(from 180deg at 50% 0%, transparent 45deg, rgba(255,0,150,0.15) 90deg, transparent 135deg),
+                  conic-gradient(from 180deg at 30% 0%, transparent 45deg, rgba(0,150,255,0.12) 90deg, transparent 135deg),
+                  conic-gradient(from 180deg at 70% 0%, transparent 45deg, rgba(150,0,255,0.12) 90deg, transparent 135deg);
+      pointer-events: none; z-index: 0;
+    }
+    .glass {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.12);
+      backdrop-filter: blur(12px);
+    }
+    .genre-btn {
+      padding: 0.5rem 0.9rem;
+      border-radius: 0.5rem;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-weight: bold;
+      font-size: 0.8rem;
+      background: rgba(255,255,255,0.06);
+      color: rgba(255,255,255,0.7);
+    }
+    .genre-btn:hover { background: rgba(255,255,255,0.12); color: white; }
+    .genre-btn.selected-a { background: rgba(255,60,120,0.25); border-color: #ff3c78; color: #ff88aa; }
+    .genre-btn.selected-b { background: rgba(60,120,255,0.25); border-color: #3c78ff; color: #88aaff; }
+    .genre-btn.selected-both { background: rgba(180,60,255,0.25); border-color: #b43cff; color: #cc88ff; }
+    .band-card {
+      background: linear-gradient(135deg, rgba(255,60,120,0.1), rgba(60,120,255,0.1));
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 1rem;
+      padding: 1.2rem 1.5rem;
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+    .band-card:hover { transform: translateY(-2px); border-color: rgba(255,255,255,0.3); }
+    .band-card.selected { border-color: #b43cff; background: rgba(180,60,255,0.15); }
+    .track-item {
+      padding: 0.4rem 0;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      font-size: 0.85rem;
+      color: rgba(255,255,255,0.8);
+    }
+    .btn-generate {
+      background: linear-gradient(135deg, #ff3c78, #b43cff);
+      color: white; border: none; font-weight: black;
+      padding: 0.8rem 2rem; border-radius: 9999px;
+      cursor: pointer; transition: all 0.2s; font-size: 1rem;
+      box-shadow: 0 4px 20px rgba(180,60,255,0.4);
+    }
+    .btn-generate:hover { transform: translateY(-2px); box-shadow: 0 6px 30px rgba(180,60,255,0.6); }
+    .btn-outline { background: transparent; border: 1px solid rgba(255,255,255,0.3); color: rgba(255,255,255,0.8); padding: 0.5rem 1.2rem; border-radius: 9999px; cursor: pointer; transition: all 0.2s; }
+    .btn-outline:hover { background: rgba(255,255,255,0.1); }
+    .pulse { animation: pulse 2s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.6; } }
+    .slide-in { animation: slideIn 0.4s ease forwards; }
+    @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .vinyl {
+      width: 80px; height: 80px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50%, #333 20%, #111 21%, #222 40%, #111 41%, #222 60%, #111 61%, #222 80%, #111 81%);
+      box-shadow: 0 0 20px rgba(180,60,255,0.4);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .vinyl-center { width: 16px; height: 16px; border-radius: 50%; background: #b43cff; }
+    .spinning { animation: spin 3s linear infinite; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .hidden { display: none !important; }
+    .neon-text { text-shadow: 0 0 10px currentColor, 0 0 20px currentColor, 0 0 40px currentColor; }
+  </style>
+</head>
+<body class="text-white">
+
+<div class="stage-lights"></div>
+
+<div class="relative z-10 max-w-2xl mx-auto px-4 py-8">
+
+  <h1 class="text-3xl font-black text-center mb-1 bg-gradient-to-r from-pink-400 via-purple-400 to-blue-400 bg-clip-text text-transparent">
+    🎸 Band Mashup Generator
+  </h1>
+  <p class="text-purple-300 text-sm text-center mb-6">バンド名・ジャンルマッシュアップジェネレーター</p>
+
+  <!-- Genre selector -->
+  <div class="glass rounded-2xl p-5 mb-5">
+    <div class="flex items-center justify-between mb-3">
+      <p class="text-xs text-gray-400 uppercase tracking-widest">ジャンルを2つ選択</p>
+      <div class="flex gap-2 text-xs">
+        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm" style="background:#ff3c78;display:inline-block"></span>ジャンルA</span>
+        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm" style="background:#3c78ff;display:inline-block"></span>ジャンルB</span>
+      </div>
+    </div>
+    <div class="flex flex-wrap gap-2" id="genreGrid" role="group" aria-label="ジャンル選択">
+    </div>
+    <div class="mt-3 text-center">
+      <p class="text-sm text-gray-400">選択中: <span class="text-pink-400 font-bold" id="selectedA">—</span> × <span class="text-blue-400 font-bold" id="selectedB">—</span></p>
+    </div>
+  </div>
+
+  <!-- Generate button -->
+  <div class="flex gap-3 justify-center mb-5 flex-wrap">
+    <button class="btn-generate" id="generateBtn" onclick="generate()" aria-label="生成する">
+      🎵 マッシュアップ生成！
+    </button>
+    <button class="btn-outline text-sm" id="anotherBtn" onclick="generateSame()" aria-label="同じジャンルで再生成" style="display:none">
+      🔄 同じジャンルで再生成
+    </button>
+  </div>
+
+  <!-- Results -->
+  <div class="hidden" id="results">
+
+    <!-- Genre description -->
+    <div class="glass rounded-xl px-4 py-3 mb-4 text-center slide-in">
+      <p class="text-xs text-gray-400 mb-1">このフュージョンのサウンドは…</p>
+      <p class="text-sm text-purple-200 font-medium" id="fusionDesc"></p>
+    </div>
+
+    <!-- Band names -->
+    <div class="mb-4">
+      <p class="text-xs text-gray-400 uppercase tracking-widest mb-2 text-center">バンド名候補 (3つ)</p>
+      <div class="space-y-2" id="bandNames"></div>
+    </div>
+
+    <!-- Album + tracks -->
+    <div class="glass rounded-2xl p-5 mb-4 slide-in">
+      <div class="flex items-start gap-4 mb-4">
+        <div class="vinyl" id="vinylDisc" aria-hidden="true">
+          <div class="vinyl-center"></div>
+        </div>
+        <div class="flex-1">
+          <p class="text-xs text-gray-400 mb-1">アルバムタイトル</p>
+          <p class="text-lg font-black text-white" id="albumTitle">—</p>
+          <p class="text-xs text-gray-500 mt-1" id="albumYear"></p>
+        </div>
+      </div>
+      <p class="text-xs text-gray-400 uppercase tracking-widest mb-2">収録曲（架空）</p>
+      <div id="trackList"></div>
+    </div>
+
+    <!-- Copy button -->
+    <div class="text-center">
+      <button class="btn-outline" onclick="copyAll()" aria-label="全情報をコピー">📋 全情報をコピー</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const GENRES = ['Jazz', 'Metal', 'Classical', 'Techno', 'Country', 'Hip-hop', 'Folk', 'Reggae', 'Punk', 'Bossa Nova', 'K-pop', 'Blues'];
+const GENRE_ICONS = { Jazz:'🎷', Metal:'🤘', Classical:'🎻', Techno:'🤖', Country:'🤠', 'Hip-hop':'🎤', Folk:'🪕', Reggae:'🌿', Punk:'⚡', 'Bossa Nova':'🌊', 'K-pop':'✨', Blues:'😢' };
+
+const BAND_VOCAB = {
+  adj: ['ネオン', 'クリムゾン', 'フロスト', 'サンダー', 'ゴールデン', 'シャドウ', 'ベルベット', 'アイアン', 'クリスタル', 'ミスティック', '電磁', '深海', '夜明け', 'ゼロ', '幻影'],
+  noun: ['ドラゴン', 'フェニックス', 'ブリッジ', 'ホライゾン', 'エコー', 'パルス', 'フラックス', 'オービット', 'リズム', 'ウェーブ', 'テンペスト', 'ラビリンス', '鼓動', '星屑', '残響'],
+  suffix: ['コレクティブ', 'アンサンブル', 'プロジェクト', 'トリオ', 'セッション', 'ファクトリー', 'ユニオン', 'テオリア'],
+};
+
+const ALBUM_WORDS = ['永遠の', '夜の', '魂の', '最後の', '輝く', '深い', '隠れた', '消えゆく', '復活の', '新たな'];
+const ALBUM_NOUNS = ['フロンティア', 'リズム', 'エコー', 'ホライゾン', 'レゾナンス', 'シンフォニー', 'パルス', 'ビジョン', 'オデッセイ', 'ドリーム'];
+
+const TRACK_PREFIXES = ['夜に落ちる', '消えた', '瞳の', '魂の', '嵐の', '静かな', '最後の', '忘れられた', '輝ける', '夢の', '深淵の', '遥かなる'];
+const TRACK_NOUNS = ['ビート', 'ラブソング', 'フィナーレ', '踊り子', '革命', '幻想', '旅', '祈り', '光速', '詩', '証明', 'リズム'];
+
+const FUSION_DESC = {
+  'Jazz-Metal': 'ジャズの即興とメタルの激しさが融合したテクニカルな嵐—複雑なコード進行に轟音ギターが絡む',
+  'Jazz-Classical': '即興の自由と厳密な構成美が出会う—オーケストラとビッグバンドが共鳴する高貴なサウンド',
+  'Jazz-Techno': '人間的なアドリブと機械的なビートが激突—スインギーなメロディをシンセが包む未来的グルーヴ',
+  'Jazz-Country': '都会のジャズと田舎のカントリーが握手—バンジョーとサックスが語り合う旅人のサウンド',
+  'Jazz-Hip-hop': 'レコードにサンプリングされたジャズフレーズに乗るラップ—90年代NYの魂が現代に蘇る',
+  'Jazz-Folk': '民謡の素朴さとジャズの洗練が交差—アコースティックな温かみに即興が宿る',
+  'Jazz-Reggae': 'ラテンの熱とジャズの知性が溶け合う—スウィングとオフビートが踊り出す夏の夜',
+  'Jazz-Punk': 'スピードと即興が衝突—3コードの衝動にサックスの叫びが乗る反骨のジャズコア',
+  'Jazz-Bossa Nova': 'リオとニューヨークの恋—ボサノヴァのリズムにジャズのアドリブが優雅に乗る',
+  'Jazz-K-pop': '洗練されたアイドルポップとジャズのグルーヴが融合—キャッチーなフックを即興ソロが彩る',
+  'Jazz-Blues': 'ジャズとブルースの兄弟再会—12小節の魂にビッグバンドのエレガンスが添う',
+  'Metal-Classical': 'オーケストラの荘厳さとメタルの轟音が共鳴—弦楽四重奏とダブルキックドラムが戦場を奏でる',
+  'Metal-Techno': '電子の冷徹さと金属の熱狂が融合—ハンマービートとシンセリフが次世代の黙示録',
+  'Metal-Country': 'バンジョーとディストーションギターの奇跡—カントリーの物語性にメタルの激しさが宿る',
+  'Metal-Hip-hop': 'ヘビーリフとラップが一体化—ヘッドバンギングとヘッドバッビングが同時に起きる究極の融合',
+  'Metal-Folk': 'ヴァイキングの叙事詩—民族楽器とブラストビートが古代の戦いを蘇らせる',
+  'Metal-Reggae': 'ヘヴィなリフにオフビートのリズム—頭が揺れるのか燃えるのか区別がつかない',
+  'Metal-Punk': '究極のアグレッション—高速・シンプル・荒削り、それでも圧倒的なエネルギーを放出',
+  'Metal-Bossa Nova': '最も意外な組み合わせ—優しいボサノヴァのコードがディストーションで叫ぶ',
+  'Metal-K-pop': 'アイドルのビジュアルとデスボイスが共存—世界で最も見栄えするメタルステージ',
+  'Metal-Blues': 'ブルースの感情的な深みとメタルのパワーが合体—苦悩が10倍の音量で叫ばれる',
+  'Classical-Techno': '400年前の対位法と現代のBPM140が交差—バッハのフーガがフロアを揺らす',
+  'default': '2つの全く異なる音楽世界が予期せぬ化学反応を起こし、まったく新しいサウンドスケープを生み出す',
+};
+
+let selectedGenres = [];
+let currentGenreA = null, currentGenreB = null;
+
+// Build genre grid
+const grid = document.getElementById('genreGrid');
+GENRES.forEach(g => {
+  const btn = document.createElement('button');
+  btn.className = 'genre-btn';
+  btn.dataset.genre = g;
+  btn.textContent = `${GENRE_ICONS[g]} ${g}`;
+  btn.setAttribute('aria-label', `${g}を選択`);
+  btn.onclick = () => selectGenre(g, btn);
+  grid.appendChild(btn);
+});
+
+function selectGenre(g, btn) {
+  if (selectedGenres.includes(g)) {
+    selectedGenres = selectedGenres.filter(x => x !== g);
+    btn.className = 'genre-btn';
+  } else if (selectedGenres.length < 2) {
+    selectedGenres.push(g);
+    btn.className = selectedGenres.length === 1 ? 'genre-btn selected-a' : 'genre-btn selected-b';
+  } else {
+    // Replace last
+    const old = selectedGenres[1];
+    document.querySelectorAll('[data-genre]').forEach(b => {
+      if (b.dataset.genre === old) b.className = 'genre-btn';
+    });
+    selectedGenres[1] = g;
+    btn.className = 'genre-btn selected-b';
+  }
+
+  // Re-apply correct classes
+  document.querySelectorAll('[data-genre]').forEach(b => {
+    const idx = selectedGenres.indexOf(b.dataset.genre);
+    if (idx === -1) b.className = 'genre-btn';
+    else if (idx === 0) b.className = 'genre-btn selected-a';
+    else b.className = 'genre-btn selected-b';
+  });
+
+  document.getElementById('selectedA').textContent = selectedGenres[0] ? `${GENRE_ICONS[selectedGenres[0]]} ${selectedGenres[0]}` : '—';
+  document.getElementById('selectedB').textContent = selectedGenres[1] ? `${GENRE_ICONS[selectedGenres[1]]} ${selectedGenres[1]}` : '—';
+}
+
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function shuffle(arr) { return [...arr].sort(() => Math.random() - 0.5); }
+
+function genBandName() {
+  const modes = [
+    () => `${pick(BAND_VOCAB.adj)} ${pick(BAND_VOCAB.noun)}`,
+    () => `The ${pick(BAND_VOCAB.noun)} ${pick(BAND_VOCAB.suffix)}`,
+    () => `${pick(BAND_VOCAB.adj)}な${pick(BAND_VOCAB.noun)}`,
+    () => `${currentGenreA}×${currentGenreB} ${pick(BAND_VOCAB.suffix)}`,
+    () => `${pick(BAND_VOCAB.noun)} of ${pick(BAND_VOCAB.adj)} ${pick(BAND_VOCAB.noun)}`,
+  ];
+  return pick(modes)();
+}
+
+function genAlbumTitle() {
+  return pick(ALBUM_WORDS) + pick(ALBUM_NOUNS);
+}
+
+function genTrack(n) {
+  return `${n}. ${pick(TRACK_PREFIXES)}${pick(TRACK_NOUNS)}`;
+}
+
+function getFusionDesc(a, b) {
+  const key1 = `${a}-${b}`;
+  const key2 = `${b}-${a}`;
+  return FUSION_DESC[key1] || FUSION_DESC[key2] || FUSION_DESC['default'];
+}
+
+function generate() {
+  if (selectedGenres.length < 2) {
+    alert('2つのジャンルを選択してください！');
+    return;
+  }
+  currentGenreA = selectedGenres[0];
+  currentGenreB = selectedGenres[1];
+  renderResults();
+}
+
+function generateSame() {
+  if (!currentGenreA || !currentGenreB) return;
+  renderResults();
+}
+
+function renderResults() {
+  // Fusion desc
+  document.getElementById('fusionDesc').textContent = getFusionDesc(currentGenreA, currentGenreB);
+
+  // Band names
+  const bandContainer = document.getElementById('bandNames');
+  const names = [genBandName(), genBandName(), genBandName()];
+  bandContainer.innerHTML = names.map((n, i) => `
+    <div class="band-card slide-in" style="animation-delay:${i*0.1}s" role="listitem">
+      <div class="flex items-center gap-3">
+        <span class="text-2xl">${i === 0 ? '🥇' : i === 1 ? '🥈' : '🥉'}</span>
+        <div>
+          <p class="font-black text-lg text-white">${n}</p>
+          <p class="text-xs text-gray-400">${GENRE_ICONS[currentGenreA]}${currentGenreA} × ${GENRE_ICONS[currentGenreB]}${currentGenreB}</p>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  // Album
+  document.getElementById('albumTitle').textContent = genAlbumTitle();
+  const year = 1960 + Math.floor(Math.random() * 65);
+  document.getElementById('albumYear').textContent = `${year}年リリース（架空）`;
+
+  // Tracks
+  const trackList = document.getElementById('trackList');
+  trackList.innerHTML = Array.from({length:5}, (_,i) => `
+    <div class="track-item">
+      ${genTrack(i+1)}
+    </div>
+  `).join('');
+
+  // Start vinyl spin
+  const vinyl = document.getElementById('vinylDisc');
+  vinyl.classList.add('spinning');
+
+  document.getElementById('results').classList.remove('hidden');
+  document.getElementById('anotherBtn').style.display = '';
+}
+
+window.copyAll = async () => {
+  const names = Array.from(document.querySelectorAll('#bandNames .band-card')).map(c => c.querySelector('p').textContent);
+  const album = document.getElementById('albumTitle').textContent;
+  const tracks = Array.from(document.querySelectorAll('.track-item')).map(t => t.textContent.trim());
+  const desc = document.getElementById('fusionDesc').textContent;
+  const text = [
+    `🎸 ${currentGenreA} × ${currentGenreB} マッシュアップ`,
+    '',
+    `サウンド: ${desc}`,
+    '',
+    'バンド名候補:',
+    ...names.map(n => `  • ${n}`),
+    '',
+    `アルバム: 「${album}」`,
+    '',
+    '収録曲:',
+    ...tracks.map(t => `  ${t}`),
+  ].join('\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    alert('コピーしました！');
+  } catch(e) { alert('コピーできませんでした'); }
+};
+</script>
+</body>
+</html>
